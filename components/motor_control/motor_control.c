@@ -36,7 +36,7 @@ void motors_init(void) {
         .duty           = 0,
         .hpoint         = 0
     };
-    ledc_channel_config(&ledc_channel_r);
+    ESP_ERROR_CHECK(ledc_channel_config(&ledc_channel_r));
 
     ledc_channel_config_t ledc_channel_l = {
         .speed_mode     = LEDC_MODE,
