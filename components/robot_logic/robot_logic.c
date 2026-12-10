@@ -30,7 +30,7 @@ static void init_start_button(void) {
 
 static void wait_for_start_button(void) {
     set_motor_speeds(0, 0);
-    ESP_LOGI(TAG, "A aguardar que carregues no botao (GPIO %d -> 3.3V) para iniciar...", START_BUTTON_PIN);
+    //ESP_LOGI(TAG, "A aguardar que carregues no botao (GPIO %d -> 3.3V) para iniciar...", START_BUTTON_PIN);
 
     while (1) {
         if (gpio_get_level(START_BUTTON_PIN) == 1) {
@@ -48,7 +48,7 @@ static void wait_for_start_button(void) {
         vTaskDelay(pdMS_TO_TICKS(20));
     }
 
-    ESP_LOGI(TAG, "Botao pressionado! A iniciar percurso...");
+    // ESP_LOGI(TAG, "Botao pressionado! A iniciar percurso...");
 }
 
 void robot_logic_init(void) {

@@ -37,17 +37,20 @@ static float Kd = 0.80f;
 static float last_error = 0.0f;
 static float integral = 0.0f;
 
+//limita um valor inteiro entre min_val e max_val
 static int clamp_int(int val, int min_val, int max_val) {
     if (val < min_val) return min_val;
     if (val > max_val) return max_val;
     return val;
 }
 
+
 static int map_int(long x, long in_min, long in_max, long out_min, long out_max) {
     if (in_max == in_min) return (int)out_min;
     return (int)((x - in_min) * (out_max - out_min) / (in_max - in_min) + out_min);
 }
 
+//lê a média de 3 leituras do sensor especificado pelo índice
 static int read_raw_averaged(int sensor_idx) {
     long soma = 0;
     for (int j = 0; j < 3; j++) {
@@ -79,6 +82,7 @@ static void mostrar_valores_sensores(void) {
     ESP_LOGI(TAG, "%s", buf);
 }
 
+// Salva os valores de calibracao na NVS
 static esp_err_t salvar_calibracao_nvs(void) {
     nvs_handle_t handle;
     esp_err_t err = nvs_open(NVS_NAMESPACE, NVS_READWRITE, &handle);
@@ -95,6 +99,7 @@ static esp_err_t salvar_calibracao_nvs(void) {
     return err;
 }
 
+// Carrega os valores de calibracao da NVS, retorna true se bem-sucedido
 static bool carregar_calibracao_nvs(void) {
     nvs_handle_t handle;
     if (nvs_open(NVS_NAMESPACE, NVS_READONLY, &handle) != ESP_OK) {
@@ -118,6 +123,7 @@ static bool carregar_calibracao_nvs(void) {
     }
     return true;
 }
+
 
 static void calibrar_branco(void) {
     ESP_LOGI(TAG, "Calibrando BRANCO, mova o robo sobre a superficie branca por 3 segundos...");
@@ -155,6 +161,7 @@ static void calibrar_preto(void) {
     mostrar_calibracao();
 }
 
+// Finaliza a calibracao, verifica se é válida e salva na NVS se for
 static void finalizar_calibracao(void) {
     ESP_LOGI(TAG, "=== CALIBRACAO FINALIZADA ===");
     mostrar_calibracao();
@@ -180,6 +187,7 @@ static void finalizar_calibracao(void) {
     }
 }
 
+// Executa o menu de calibracao, aguardando comandos do usuário via terminal
 static void executar_menu_calibracao(void) {
     for (int i = 0; i < NUM_SENSORS; i++) {
         valores_minimos[i] = 4095;
