@@ -15,7 +15,7 @@
 #define LEDC_DUTY_RES  LEDC_TIMER_10_BIT 
 #define LEDC_FREQUENCY 20000     
 
-#define MAX_SAFE_DUTY 829 // (6V x 1023) / 7.4V = 829
+#define MAX_SAFE_DUTY 667 // (6V x 1023) / 9,2V = 667
 
 void motors_init(void) {
     ledc_timer_config_t ledc_timer = {

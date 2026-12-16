@@ -17,9 +17,9 @@
 #define I2C_SCL_PIN         GPIO_NUM_6
 #define I2C_SDA_PIN         GPIO_NUM_7
 
-// Velocidades base seguras (dentro do limite máximo de 829)
-#define BASE_SPEED_LINE     450
-#define BASE_SPEED_WALL     500
+// Velocidades base seguras (dentro do limite máximo de 667)
+#define BASE_SPEED_LINE     334
+#define BASE_SPEED_WALL     400
 
 // Ganhos PID para a 2.ª volta (paredes VL53L0X)
 #define KP_WALL             0.8f
@@ -88,7 +88,6 @@ void robot_logic_init(void) {
 
     init_i2c_e_sensores();
     init_start_button();
-    qtr_check_or_calibrate();
     wait_for_start_button();
 
     pid_reset();
