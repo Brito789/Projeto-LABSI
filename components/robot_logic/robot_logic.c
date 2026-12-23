@@ -4,10 +4,13 @@
 #include "QTR-8A.h"
 #include "vl53l0x.h"
 #include "tcs34725.h"
-
-#include "driver/gpio.h"
 #include "driver/i2c_master.h"
+#include "stdbool.h"
+#include <stdint.h>
+#include "driver/gpio.h"
+#include <esp_err.h>
 #include "esp_log.h"
+#include <esp_timer.h>
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
 
@@ -17,21 +20,20 @@
 #define I2C_SCL_PIN         GPIO_NUM_6
 #define I2C_SDA_PIN         GPIO_NUM_7
 
-// Velocidades base seguras (dentro do limite máximo de 667)
-#define BASE_SPEED_LINE     334
-#define BASE_SPEED_WALL     400
-
-// Ganhos PID para a 2.ª volta (paredes VL53L0X)
-#define KP_WALL             0.8f
-#define KI_WALL             0.01f
-#define KD_WALL             0.2f
-
 // Pino do botão de arranque (liga o pino a 3.3V quando pressionado)
 #define START_BUTTON_PIN    GPIO_NUM_18
 
+// Debounce mínimo entre pressões do botão (200 ms)
+#define BUTTON_DEBOUNCE_US  200000LL
+
+// Velocidades base seguras (dentro do limite máximo de 667)
+#define BASE_SPEED_LINE     260
+#define BASE_SPEED_WALL     400
+
 static robot_state_t current_state = STATE_LINE_FOLLOWING;
-static float last_wall_error = 0.0f;
-static float wall_integral = 0.0f;
+static bool motors_stopped = false;
+static bool last_btn_state = false;
+static int64_t last_btn_press_us = 0;
 
 static void init_i2c_e_sensores(void) {
     i2c_master_bus_config_t bus_cfg = {
@@ -82,6 +84,20 @@ static void wait_for_start_button(void) {
     ESP_LOGI(TAG, "Botao pressionado! A iniciar percurso...");
 }
 
+static bool button_pressed_event(void) {
+    bool raw = (gpio_get_level(START_BUTTON_PIN) == 1);
+    int64_t now = esp_timer_get_time();
+    bool triggered = false;
+
+    if (raw && !last_btn_state && (now - last_btn_press_us) > BUTTON_DEBOUNCE_US) {
+        triggered = true;
+        last_btn_press_us = now;
+    }
+
+    last_btn_state = raw;
+    return triggered;
+}
+
 void robot_logic_init(void) {
     current_state = STATE_LINE_FOLLOWING;
     set_motor_speeds(0, 0);
@@ -91,27 +107,53 @@ void robot_logic_init(void) {
     wait_for_start_button();
 
     pid_reset();
+    vl53_pid_reset();
     encoder_reset_counts();
-    last_wall_error = 0.0f;
-    wall_integral = 0.0f;
+
+    motors_stopped = false;
+    last_btn_state = (gpio_get_level(START_BUTTON_PIN) == 1);
+    last_btn_press_us = esp_timer_get_time();
 
     ESP_LOGI(TAG, "FSM iniciada em STATE_LINE_FOLLOWING");
 }
 
 void robot_logic_step(void) {
+    if(button_pressed_event()) {
+        motors_stopped = !motors_stopped;
+        if(motors_stopped) {
+            set_motor_speeds(0, 0);
+            ESP_LOGI(TAG, "Motores parados (botao pressionado)");
+        } else {
+            pid_reset();
+            encoder_reset_counts();
+            ESP_LOGI(TAG, "Motores reactivados (botao pressionado)");
+        }
+    }
+
+    if(motors_stopped) {
+        set_motor_speeds(0, 0);
+        vTaskDelay(pdMS_TO_TICKS(20));
+        return;
+    }
+
     switch (current_state) {
         case STATE_LINE_FOLLOWING: {
-            // Verifica se passou na marca vermelha de transição para a 2.ª volta
+            //Verifica se passou na marca vermelha de transição para a 2.ª volta
             if (tcs34725_detetar_vermelho()) {
                 current_state = STATE_WALL_FOLLOWING;
-                last_wall_error = 0.0f;
-                wall_integral = 0.0f;
+                vl53_pid_reset();
                 ESP_LOGI(TAG, "VERMELHO DETETADO! A transitar para STATE_WALL_FOLLOWING");
                 break;
             }
 
             float pos = read_line_position();
             float correction = compute_pid_correction(0.0f, pos);
+
+            /*static int debug_tick = 0;
+            if (++debug_tick >= 20) {
+                debug_tick = 0;
+                qtr_debug_print(pos, correction);
+            }*/
 
             int speed_l = BASE_SPEED_LINE - (int)correction;
             int speed_r = BASE_SPEED_LINE + (int)correction;
@@ -121,25 +163,14 @@ void robot_logic_step(void) {
         }
 
         case STATE_WALL_FOLLOWING: {
-            uint16_t dist_esq = vl53_ler_esquerda_mm();
-            uint16_t dist_dir = vl53_ler_direita_mm();
+            float error = vl53_read_wall_error();    
+            float correction = vl53_compute_pid_correction(error);
 
-            // Erro > 0: mais longe da esquerda (mais perto da direita) -> virar à esquerda
-            float error = (float)dist_esq - (float)dist_dir;
-            wall_integral += error;
-
-            if (wall_integral > 2000.0f)  wall_integral = 2000.0f;
-            if (wall_integral < -2000.0f) wall_integral = -2000.0f;
-
-            float derivative = error - last_wall_error;
-            last_wall_error = error;
-
-            int correction = (int)((KP_WALL * error) + (KI_WALL * wall_integral) + (KD_WALL * derivative));
-
-            int speed_l = BASE_SPEED_WALL - correction;
-            int speed_r = BASE_SPEED_WALL + correction;
+            int speed_l = BASE_SPEED_WALL - (int)correction;
+            int speed_r = BASE_SPEED_WALL + (int)correction;
 
             set_motor_speeds(speed_r, speed_l);
+            set_motor_speeds(0, 0);
             break;
         }
     }

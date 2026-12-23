@@ -69,20 +69,20 @@ void set_motor_speeds(int speed_r, int speed_l) {
 
     // Motor Direito
     if (speed_r >= 0) {
-        gpio_set_level(MOTOR_R_DIR, 1);
+        gpio_set_level(MOTOR_R_DIR, 0);
         ledc_set_duty(LEDC_MODE, LEDC_CHANNEL_R, speed_r);
     } else {
-        gpio_set_level(MOTOR_R_DIR, 0);
+        gpio_set_level(MOTOR_R_DIR, 1);
         ledc_set_duty(LEDC_MODE, LEDC_CHANNEL_R, -speed_r);
     }
     ledc_update_duty(LEDC_MODE, LEDC_CHANNEL_R);
 
     // Motor Esquerdo
     if (speed_l >= 0) {
-        gpio_set_level(MOTOR_L_DIR, 1);
+        gpio_set_level(MOTOR_L_DIR, 0);
         ledc_set_duty(LEDC_MODE, LEDC_CHANNEL_L, speed_l);
     } else {
-        gpio_set_level(MOTOR_L_DIR, 0);
+        gpio_set_level(MOTOR_L_DIR, 1);
         ledc_set_duty(LEDC_MODE, LEDC_CHANNEL_L, -speed_l);
     }
     ledc_update_duty(LEDC_MODE, LEDC_CHANNEL_L);

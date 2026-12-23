@@ -1,6 +1,8 @@
 #include "QTR-8A.h"
 #include "esp_adc/adc_oneshot.h"
 #include "esp_err.h"
+#include "esp_log.h"
+#include <stdio.h>
 
 #define TAG "QTR_8A"
 #define NUM_SENSORS 6
@@ -19,9 +21,9 @@ static adc_channel_t qtr_channels[NUM_SENSORS] = {
 static adc_oneshot_unit_handle_t adc_handle = NULL;
 
 // Ganhos PID (a afinar em pista)
-static float Kp = 0.15f;
+static float Kp = 1.4f;
 static float Ki = 0.00f;
-static float Kd = 0.80f;
+static float Kd = 0.20f;
 
 static float last_error = 0.0f;
 static float integral = 0.0f;
@@ -85,3 +87,16 @@ void pid_reset(void) {
     last_error = 0.0f;
     integral = 0.0f;
 }
+
+/*void qtr_debug_print(float position, float correction) {
+    int raw[NUM_SENSORS];
+    for (int i = 0; i < NUM_SENSORS; i++) {
+        int val=0;
+        if(adc_oneshot_read(adc_handle, qtr_channels[i], &val) == ESP_OK) {
+            raw[i] = val;
+        }
+    }
+    
+    ESP_LOGI("QTR_DBG", "S0..S5: [%d, %d, %d, %d, %d, %d] | pos=%.1f | corr=%.1f",
+             raw[0], raw[1], raw[2], raw[3], raw[4], raw[5], position, correction);
+}*/

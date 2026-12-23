@@ -10,8 +10,15 @@
 #define ADDR_VL53_ESQ       0x30
 #define ADDR_VL53_DIR       0x31 // Mudado para 0x31 para não chocar com o TCS34725 (0x29)
 
+#define kp 0.8f
+#define ki 0.01f
+#define kd 0.02f
+
 static i2c_master_dev_handle_t dev_vl53_esq;
 static i2c_master_dev_handle_t dev_vl53_dir;
+
+static float last_error = 0.0f;
+static float integral = 0.0f;
 
 static esp_err_t write_reg(i2c_master_dev_handle_t dev, uint8_t reg, uint8_t val) {
     uint8_t buf[2] = {reg, val};
@@ -94,4 +101,29 @@ uint16_t vl53_ler_esquerda_mm(void) {
 
 uint16_t vl53_ler_direita_mm(void) {
     return ler_sensor(dev_vl53_dir);
+}
+
+void vl53_pid_reset(void) {
+    last_error = 0.0f;
+    integral = 0.0f;
+}
+
+float vl53_read_wall_error(void) {
+    uint16_t dist_esq = vl53_ler_esquerda_mm();
+    uint16_t dist_dir = vl53_ler_direita_mm();
+    float error = (float)(dist_dir - dist_esq);
+    return error;
+}
+
+float vl53_compute_pid_correction(float error) {
+    integral += error;
+
+    if (integral > 2000.0f)  integral = 2000.0f;
+    if (integral < -2000.0f) integral = -2000.0f;
+
+    float derivative = error - last_error;
+    last_error = error;
+    float correction = (kp * error) + (ki * integral) + (kd * derivative);
+
+    return correction;
 }
